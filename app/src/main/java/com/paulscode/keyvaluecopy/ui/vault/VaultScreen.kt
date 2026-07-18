@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,6 +60,7 @@ fun VaultScreen(vm: VaultViewModel) {
     val context = LocalContext.current
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<EntryRow?>(null) }
+    var deleting by remember { mutableStateOf<EntryRow?>(null) }
 
     // Poll for others' edits while the vault is on-screen (matches the web UI's
     // 15s cadence); pauses when the app is backgrounded.
@@ -108,7 +110,7 @@ fun VaultScreen(vm: VaultViewModel) {
                             Toast.LENGTH_SHORT,
                         ).show()
                     },
-                    onDelete = { vm.delete(row.id) },
+                    onDelete = { deleting = row },
                 )
             }
         }
@@ -130,6 +132,20 @@ fun VaultScreen(vm: VaultViewModel) {
             initialValue = vm.reveal(row),
             onDismiss = { editing = null },
             onConfirm = { k, v -> vm.edit(row.id, k, v); editing = null },
+        )
+    }
+    deleting?.let { row ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete entry?") },
+            text = { Text("“${row.key}” will be deleted on this device and every synced device. This can't be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = { vm.delete(row.id); deleting = null },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
         )
     }
 }
