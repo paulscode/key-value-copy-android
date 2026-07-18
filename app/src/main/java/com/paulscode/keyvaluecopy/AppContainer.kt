@@ -5,10 +5,15 @@ import androidx.room.Room
 import com.paulscode.keyvaluecopy.crypto.SecretStore
 import com.paulscode.keyvaluecopy.data.SettingsStore
 import com.paulscode.keyvaluecopy.data.VaultDatabase
+import com.paulscode.keyvaluecopy.data.VaultRepository
 import com.paulscode.keyvaluecopy.net.ExternalSocksTorController
 import com.paulscode.keyvaluecopy.net.TorController
 import com.paulscode.keyvaluecopy.net.Transport
 import com.paulscode.keyvaluecopy.pairing.PairingCoordinator
+import com.paulscode.keyvaluecopy.sync.SyncEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Manual dependency graph (no DI framework). One instance per process, held by
@@ -38,6 +43,12 @@ class AppContainer(context: Context) {
         settings = settings,
         dao = db.entryDao(),
     )
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val syncEngine = SyncEngine(transport, db.entryDao(), settings)
+
+    val vault = VaultRepository(db.entryDao(), syncEngine, secrets, appScope)
 
     val isPaired: Boolean get() = settings.isPaired && secrets.hasApiKey()
 }

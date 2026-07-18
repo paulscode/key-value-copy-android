@@ -16,6 +16,16 @@ interface EntryDao {
     @Query("SELECT * FROM entries WHERE id = :id")
     suspend fun byId(id: String): EntryRow?
 
+    @Query("SELECT MAX(sort_order) FROM entries")
+    suspend fun maxOrder(): Long?
+
+    /** Live entries flagged with a duplicate key (two live rows share a key). */
+    @Query(
+        "SELECT * FROM entries WHERE deleted = 0 AND `key` IN " +
+            "(SELECT `key` FROM entries WHERE deleted = 0 GROUP BY `key` HAVING COUNT(*) > 1)"
+    )
+    fun duplicateKeyed(): Flow<List<EntryRow>>
+
     @Upsert
     suspend fun upsertAll(entries: List<EntryRow>)
 

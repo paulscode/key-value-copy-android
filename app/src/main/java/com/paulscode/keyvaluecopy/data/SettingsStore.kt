@@ -34,6 +34,11 @@ class SettingsStore(context: Context) {
         get() = prefs.getLong("since", 0)
         set(v) { prefs.edit().putLong("since", v).apply() }
 
+    /** Persisted HLC state so the clock stays monotonic across launches (§7). */
+    var hlcState: Pair<Long, Long>
+        get() = prefs.getLong("hlc_p", 0) to prefs.getLong("hlc_c", 0)
+        set(v) { prefs.edit().putLong("hlc_p", v.first).putLong("hlc_c", v.second).apply() }
+
     var endpoints: ServerEndpoints
         get() = ServerEndpoints(
             onionUrl = prefs.getString("onion_url", null),

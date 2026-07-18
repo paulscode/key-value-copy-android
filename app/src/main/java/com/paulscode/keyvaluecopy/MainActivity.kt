@@ -4,28 +4,25 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import com.paulscode.keyvaluecopy.ui.theme.KeyValueCopyTheme
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.paulscode.keyvaluecopy.sync.SyncWorker
 import com.paulscode.keyvaluecopy.ui.pair.PairScreen
 import com.paulscode.keyvaluecopy.ui.pair.PairViewModel
+import com.paulscode.keyvaluecopy.ui.theme.KeyValueCopyTheme
+import com.paulscode.keyvaluecopy.ui.vault.VaultScreen
+import com.paulscode.keyvaluecopy.ui.vault.VaultViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,7 +33,17 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     var paired by remember { mutableStateOf(container.isPaired) }
                     if (paired) {
-                        PairedPlaceholder()
+                        val context = LocalContext.current
+                        LaunchedEffect(Unit) {
+                            SyncWorker.schedulePeriodic(context)
+                            container.vault.syncNow() // refresh on entering the vault
+                        }
+                        val vm: VaultViewModel = viewModel(
+                            factory = viewModelFactory {
+                                initializer { VaultViewModel(container.vault) }
+                            },
+                        )
+                        VaultScreen(vm)
                     } else {
                         val vm: PairViewModel = viewModel(
                             factory = viewModelFactory {
@@ -52,14 +59,5 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PairedPlaceholder() {
-    Column(modifier = Modifier.padding(24.dp)) {
-        Text("Key Value Copy", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
-        Text("Paired. Vault list & sync land in the next milestone.")
     }
 }
