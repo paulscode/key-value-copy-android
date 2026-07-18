@@ -54,30 +54,35 @@ pub extern "system" fn Java_com_paulscode_keyvaluecopy_net_ArtiNative_nativeStar
     cache_dir: JString,
     port: jint,
 ) -> jint {
-    init_logging();
-    let state: String = match env.get_string(&state_dir) {
-        Ok(s) => s.into(),
-        Err(_) => return -1,
-    };
-    let cache: String = match env.get_string(&cache_dir) {
-        Ok(s) => s.into(),
-        Err(_) => return -1,
-    };
+    // A panic must never unwind across the JNI boundary (UB) or reach the process
+    // abort; contain it here and report failure instead.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        init_logging();
+        let state: String = match env.get_string(&state_dir) {
+            Ok(s) => s.into(),
+            Err(_) => return -1,
+        };
+        let cache: String = match env.get_string(&cache_dir) {
+            Ok(s) => s.into(),
+            Err(_) => return -1,
+        };
 
-    let started = STARTED.get_or_init(|| Mutex::new(false));
-    runtime().spawn(async move {
-        let mut guard = started.lock().await;
-        if *guard {
-            return;
-        }
-        *guard = true;
-        drop(guard);
-        if let Err(e) = run(state, cache, port as u16).await {
-            log::error!("Arti failed: {e:?}");
-            PROGRESS.store(-1, Ordering::SeqCst);
-        }
-    });
-    0
+        let started = STARTED.get_or_init(|| Mutex::new(false));
+        runtime().spawn(async move {
+            let mut guard = started.lock().await;
+            if *guard {
+                return;
+            }
+            *guard = true;
+            drop(guard);
+            if let Err(e) = run(state, cache, port as u16).await {
+                log::error!("Arti failed: {e:?}");
+                PROGRESS.store(-1, Ordering::SeqCst);
+            }
+        });
+        0
+    }))
+    .unwrap_or(-1)
 }
 
 #[no_mangle]

@@ -24,6 +24,8 @@ rusqlite = { version = "0.39", features = ["bundled"] }
 [profile.release]
 opt-level = "z"
 strip = true
-panic = "abort"
+# NOTE: do NOT set panic = "abort" here. Arti runs on background Tokio tasks; with
+# unwinding, a panic fails only that task and the app survives. With abort, any
+# panic anywhere in the Tor stack takes the whole process down.
 # LTO/codegen-units=1 give a smaller lib but a much slower link over the full
 # Arti tree; enable them for the final Play release build once it's validated.

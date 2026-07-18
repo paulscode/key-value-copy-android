@@ -31,26 +31,33 @@ class ArtiTorController(
         if (_status.value == TorStatus.Ready) return
         _status.value = TorStatus.Bootstrapping
 
-        if (!ArtiNative.ensureLoaded()) {
-            _status.value = TorStatus.Failed
-            return
-        }
-        val stateDir = File(appContext.filesDir, "arti/state").apply { mkdirs() }.absolutePath
-        val cacheDir = File(appContext.cacheDir, "arti/cache").apply { mkdirs() }.absolutePath
-
-        withContext(Dispatchers.IO) { ArtiNative.nativeStart(stateDir, cacheDir, port) }
-
-        val ready = withTimeoutOrNull(bootstrapTimeoutMs) {
-            while (true) {
-                val pct = ArtiNative.nativeBootstrapPercent()
-                if (pct < 0) return@withTimeoutOrNull false
-                progress.value = pct
-                if (pct >= 100) return@withTimeoutOrNull true
-                delay(500)
+        // Any failure to load or bootstrap Arti must degrade to Failed — never
+        // escape as an uncaught Throwable (a native error/Error would otherwise
+        // crash the app). Callers treat Failed as "no Tor route available".
+        try {
+            if (!ArtiNative.ensureLoaded()) {
+                _status.value = TorStatus.Failed
+                return
             }
-            @Suppress("UNREACHABLE_CODE") false
+            val stateDir = File(appContext.filesDir, "arti/state").apply { mkdirs() }.absolutePath
+            val cacheDir = File(appContext.cacheDir, "arti/cache").apply { mkdirs() }.absolutePath
+
+            withContext(Dispatchers.IO) { ArtiNative.nativeStart(stateDir, cacheDir, port) }
+
+            val ready = withTimeoutOrNull(bootstrapTimeoutMs) {
+                while (true) {
+                    val pct = ArtiNative.nativeBootstrapPercent()
+                    if (pct < 0) return@withTimeoutOrNull false
+                    progress.value = pct
+                    if (pct >= 100) return@withTimeoutOrNull true
+                    delay(500)
+                }
+                @Suppress("UNREACHABLE_CODE") false
+            }
+            _status.value = if (ready == true) TorStatus.Ready else TorStatus.Failed
+        } catch (t: Throwable) {
+            _status.value = TorStatus.Failed
         }
-        _status.value = if (ready == true) TorStatus.Ready else TorStatus.Failed
     }
 
     // Arti keeps running for the process lifetime; there's no clean per-call stop.

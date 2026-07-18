@@ -11,7 +11,9 @@ import com.paulscode.keyvaluecopy.net.ArtiTorController
 import com.paulscode.keyvaluecopy.net.TorController
 import com.paulscode.keyvaluecopy.net.Transport
 import com.paulscode.keyvaluecopy.pairing.PairingCoordinator
+import android.util.Log
 import com.paulscode.keyvaluecopy.sync.SyncEngine
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,7 +48,12 @@ class AppContainer(context: Context) {
         dao = db.entryDao(),
     )
 
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // A background sync/Tor failure should surface as a status, never crash the
+    // app; swallow-and-log any throwable that escapes a background coroutine.
+    private val appScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default +
+            CoroutineExceptionHandler { _, t -> Log.w("KVC", "background task failed", t) },
+    )
 
     val syncEngine = SyncEngine(transport, db.entryDao(), settings)
 
