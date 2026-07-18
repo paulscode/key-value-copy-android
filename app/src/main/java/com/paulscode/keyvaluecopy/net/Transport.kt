@@ -1,6 +1,7 @@
 package com.paulscode.keyvaluecopy.net
 
 import android.util.Log
+import com.paulscode.keyvaluecopy.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -202,11 +203,11 @@ class Transport(
                 // Bootstrap Tor on demand the first time we fall to the onion route
                 // (e.g. off-LAN). Idempotent and fast once ready.
                 if (a.route == Route.Tor && tor.status.value != TorStatus.Ready) {
-                    Log.i(TAG, "bootstrapping Tor before $path…")
+                    logi("bootstrapping Tor before $path…")
                     tor.start()
-                    Log.i(TAG, "Tor status after start: ${tor.status.value}")
+                    logi("Tor status after start: ${tor.status.value}")
                 }
-                Log.i(TAG, "try ${a.kind} ${a.url}$path")
+                logi("try ${a.kind} ${a.url}$path")
                 val url = (a.url.trimEnd('/') + path).toHttpUrl()
                 val b = build().url(url)
                 if (auth) apiKeyProvider()?.let { b.header("Authorization", "Bearer $it") }
@@ -222,21 +223,25 @@ class Transport(
                     }
                     lastGoodUrl = a.url
                     _route.value = a.route
-                    Log.i(TAG, "${a.kind} ${a.url}$path -> ${resp.code} OK")
+                    logi("${a.kind} ${a.url}$path -> ${resp.code} OK")
                     return@withContext text
                 }
             } catch (e: ApiException) {
-                Log.w(TAG, "${a.kind} ${a.url}$path -> HTTP ${e.status}")
+                logw("${a.kind} ${a.url}$path -> HTTP ${e.status}")
                 if (e.status in intArrayOf(400, 401, 403, 413)) throw e
                 last = e // 429/5xx: try the next attempt
             } catch (e: Exception) {
-                Log.w(TAG, "${a.kind} ${a.url}$path failed: ${e.javaClass.simpleName}: ${e.message}")
+                logw("${a.kind} ${a.url}$path failed: ${e.javaClass.simpleName}: ${e.message}")
                 last = e // connect/timeout: try the next attempt
             }
         }
-        Log.w(TAG, "all routes failed for $path: ${last?.message}")
+        logw("all routes failed for $path: ${last?.message}")
         throw last ?: IllegalStateException("request failed with no route")
     }
+
+    // Route tracing is debug-only — it names server URLs, which shouldn't ship.
+    private fun logi(msg: String) { if (BuildConfig.DEBUG) Log.i(TAG, msg) }
+    private fun logw(msg: String) { if (BuildConfig.DEBUG) Log.w(TAG, msg) }
 
     private companion object {
         const val TAG = "KvcNet"

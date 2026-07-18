@@ -39,12 +39,10 @@ fn init_logging() {
         use tracing_subscriber::prelude::*;
         // Route our logs AND Arti's own `tracing` output to logcat (tag ArtiJni)
         // so we can see exactly where bootstrap stalls.
-        // Keep the directory manager quiet but turn up the onion-service client
-        // path so a failed .onion connect shows its underlying reason.
-        let filter = tracing_subscriber::EnvFilter::new(
-            "info,tor_dirmgr=warn,tor_netdir=warn,\
-             tor_hsclient=trace,tor_proto=debug,tor_circmgr=debug",
-        );
+        // Ship quiet: warnings/errors from the Tor stack, plus our own high-level
+        // phase logs (nativeStart / bootstrapped / failed). Raise specific targets
+        // to debug/trace here only when diagnosing.
+        let filter = tracing_subscriber::EnvFilter::new("warn,arti_jni=info");
         let _ = tracing_subscriber::registry()
             .with(paranoid_android::layer("ArtiJni"))
             .with(filter)
