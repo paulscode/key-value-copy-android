@@ -36,11 +36,13 @@ fn runtime() -> &'static Runtime {
 fn init_logging() {
     static ONCE: OnceCell<()> = OnceCell::new();
     ONCE.get_or_init(|| {
-        android_logger::init_once(
-            android_logger::Config::default()
-                .with_max_level(log::LevelFilter::Warn)
-                .with_tag("ArtiJni"),
-        );
+        use tracing_subscriber::prelude::*;
+        // Route our logs AND Arti's own `tracing` output to logcat (tag ArtiJni)
+        // so we can see exactly where bootstrap stalls.
+        let _ = tracing_subscriber::registry()
+            .with(paranoid_android::layer("ArtiJni"))
+            .with(tracing_subscriber::filter::LevelFilter::INFO)
+            .try_init();
     });
 }
 
@@ -76,7 +78,7 @@ pub extern "system" fn Java_com_paulscode_keyvaluecopy_net_ArtiNative_nativeStar
             *guard = true;
             drop(guard);
             if let Err(e) = run(state, cache, port as u16).await {
-                log::error!("Arti failed: {e:?}");
+                tracing::error!("Arti failed: {e:?}");
                 PROGRESS.store(-1, Ordering::SeqCst);
             }
         });
@@ -94,24 +96,32 @@ pub extern "system" fn Java_com_paulscode_keyvaluecopy_net_ArtiNative_nativeBoot
 }
 
 async fn run(state_dir: String, cache_dir: String, port: u16) -> Result<()> {
+    tracing::info!("nativeStart: port={port} state={state_dir} cache={cache_dir}");
     let mut builder = TorClientConfig::builder();
     builder
         .storage()
         .state_dir(CfgPath::new_literal(state_dir))
         .cache_dir(CfgPath::new_literal(cache_dir));
     let config = builder.build()?;
+    tracing::info!("config built; creating client");
 
     let runtime = PreferredRuntime::current()?;
     let client = TorClient::with_runtime(runtime)
         .config(config)
         .create_unbootstrapped()?;
+    tracing::info!("client created; bootstrapping…");
 
-    // Report progress while bootstrapping.
+    // Report progress while bootstrapping; log each change so a stall is visible.
     let watch = client.clone();
     tokio::spawn(async move {
+        let mut last = -1;
         loop {
             let frac = watch.bootstrap_status().as_frac();
             let pct = (frac * 100.0) as i32;
+            if pct != last {
+                tracing::info!("bootstrap {pct}%");
+                last = pct;
+            }
             if PROGRESS.load(Ordering::SeqCst) >= 0 {
                 PROGRESS.store(pct.min(99), Ordering::SeqCst);
             }
@@ -124,7 +134,7 @@ async fn run(state_dir: String, cache_dir: String, port: u16) -> Result<()> {
 
     client.bootstrap().await?;
     PROGRESS.store(100, Ordering::SeqCst);
-    log::warn!("Arti bootstrapped; SOCKS on 127.0.0.1:{port}");
+    tracing::info!("Arti bootstrapped; SOCKS on 127.0.0.1:{port}");
 
     serve_socks(client, port).await
 }
@@ -136,7 +146,7 @@ async fn serve_socks(client: Arc<TorClient<PreferredRuntime>>, port: u16) -> Res
         let client = client.clone();
         tokio::spawn(async move {
             if let Err(e) = handle(client, sock).await {
-                log::warn!("socks conn: {e:?}");
+                tracing::warn!("socks conn: {e:?}");
             }
         });
     }

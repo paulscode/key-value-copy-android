@@ -11,8 +11,9 @@ crate-type = ["cdylib"]
 [dependencies]
 jni = "0.21"
 once_cell = "1"
-log = "0.4"
-android_logger = "0.14"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+paranoid-android = "0.2"
 anyhow = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "macros"] }
 arti-client = { version = "0.44", default-features = false, features = ["tokio", "rustls", "onion-service-client"] }
