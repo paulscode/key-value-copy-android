@@ -1,5 +1,6 @@
 package com.paulscode.keyvaluecopy.net
 
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -168,7 +169,12 @@ class Transport(
             try {
                 // Bootstrap Tor on demand the first time we fall to the onion route
                 // (e.g. off-LAN). Idempotent and fast once ready.
-                if (route == Route.Tor && tor.status.value != TorStatus.Ready) tor.start()
+                if (route == Route.Tor && tor.status.value != TorStatus.Ready) {
+                    Log.i(TAG, "bootstrapping Tor before $path…")
+                    tor.start()
+                    Log.i(TAG, "Tor status after start: ${tor.status.value}")
+                }
+                Log.i(TAG, "try $route $path")
                 val url = (baseUrl(route).trimEnd('/') + path).toHttpUrl()
                 val b = build().url(url)
                 if (auth) apiKeyProvider()?.let { b.header("Authorization", "Bearer $it") }
@@ -184,15 +190,23 @@ class Transport(
                     }
                     lastGood = route
                     _route.value = route
+                    Log.i(TAG, "$route $path -> ${resp.code} OK")
                     return@withContext text
                 }
             } catch (e: ApiException) {
+                Log.w(TAG, "$route $path -> HTTP ${e.status}")
                 if (e.status in intArrayOf(400, 401, 403, 413)) throw e
                 last = e // 429/5xx: try the next route
             } catch (e: Exception) {
+                Log.w(TAG, "$route $path failed: ${e.javaClass.simpleName}: ${e.message}")
                 last = e // connect/timeout: try the next route
             }
         }
+        Log.w(TAG, "all routes failed for $path: ${last?.message}")
         throw last ?: IllegalStateException("request failed with no route")
+    }
+
+    private companion object {
+        const val TAG = "KvcNet"
     }
 }
