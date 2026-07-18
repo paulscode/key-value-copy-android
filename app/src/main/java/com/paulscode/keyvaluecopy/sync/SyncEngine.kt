@@ -63,11 +63,15 @@ class SyncEngine(
             )
 
             hlc.observe(resp.serverHlc)
+            // New arrivals append at the bottom of the device-local order; existing
+            // rows keep their place (the user's arrangement is never reshuffled).
+            var nextLocal = (dao.maxLocalOrder() ?: 0L) + 1024L
             for (e in resp.changes) {
                 hlc.observe(e.hlc)
                 val current = dao.byId(e.id)
                 if (shouldSkip(current, pushedHlc[e.id])) continue
-                dao.upsert(e.toRow(dirty = false))
+                val localOrder = current?.localOrder ?: nextLocal.also { nextLocal += 1024L }
+                dao.upsert(e.toRow(dirty = false, localOrder = localOrder))
             }
             settings.since = resp.newSince
             settings.hlcState = hlc.state()

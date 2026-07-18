@@ -22,7 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 class AppContainer(context: Context) {
     val db: VaultDatabase = Room.databaseBuilder(
         context, VaultDatabase::class.java, "kvc.db",
-    ).build()
+    ).addMigrations(VaultDatabase.MIGRATION_1_2).build()
 
     val secrets = SecretStore(context)
     val settings = SettingsStore(context)

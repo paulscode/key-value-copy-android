@@ -21,6 +21,9 @@ data class EntryRow(
     val deleted: Boolean,
     val conflict: String?,
     val dirty: Boolean = false,
+    // Device-local display order, independent of the server's `order`. Sync never
+    // writes this, so a user's arrangement survives pulls and isn't pushed.
+    @ColumnInfo(name = "local_order") val localOrder: Long = 0,
 )
 
 /** Key/value scratch: since cursor, server_id, device node id, endpoints, … */

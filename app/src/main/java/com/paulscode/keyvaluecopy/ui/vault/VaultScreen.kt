@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -38,6 +40,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,6 +55,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.paulscode.keyvaluecopy.data.EntryRow
 import com.paulscode.keyvaluecopy.sync.SyncState
 import kotlinx.coroutines.delay
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,8 +68,19 @@ fun VaultScreen(vm: VaultViewModel) {
     var editing by remember { mutableStateOf<EntryRow?>(null) }
     var deleting by remember { mutableStateOf<EntryRow?>(null) }
 
-    // Poll for others' edits while the vault is on-screen (matches the web UI's
-    // 15s cadence); pauses when the app is backgrounded.
+    // Working copy so a drag reorders live; resynced from the store when not
+    // dragging (so pulled edits still land without fighting the gesture).
+    val rows: SnapshotStateList<EntryRow> = remember { mutableStateListOf() }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(entries, dragging) {
+        if (!dragging) {
+            rows.clear()
+            rows.addAll(entries)
+        }
+    }
+
+    // Poll for others' edits while on-screen (matches the web UI's 15s cadence);
+    // pauses when the app is backgrounded.
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -72,6 +89,11 @@ fun VaultScreen(vm: VaultViewModel) {
                 vm.syncNow()
             }
         }
+    }
+
+    val lazyListState = rememberLazyListState()
+    val reorderState = rememberReorderableLazyListState(lazyListState) { from, to ->
+        rows.add(to.index, rows.removeAt(from.index))
     }
 
     Scaffold(
@@ -93,25 +115,42 @@ fun VaultScreen(vm: VaultViewModel) {
         },
     ) { pad ->
         LazyColumn(
+            state = lazyListState,
             modifier = Modifier.fillMaxSize().padding(pad).padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 12.dp),
         ) {
-            items(entries, key = { it.id }) { row ->
-                EntryCard(
-                    row = row,
-                    reveal = { vm.reveal(row) },
-                    onEdit = { editing = row },
-                    onCopy = {
-                        val ok = vm.copy(context, row)
-                        Toast.makeText(
-                            context,
-                            if (ok) "Copied — clears in 30s" else "Couldn't decrypt",
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    },
-                    onDelete = { deleting = row },
-                )
+            items(rows, key = { it.id }) { row ->
+                ReorderableItem(reorderState, key = row.id) { _ ->
+                    EntryCard(
+                        row = row,
+                        reveal = { vm.reveal(row) },
+                        onEdit = { editing = row },
+                        onCopy = {
+                            val ok = vm.copy(context, row)
+                            Toast.makeText(
+                                context,
+                                if (ok) "Copied — clears in 30s" else "Couldn't decrypt",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        },
+                        onDelete = { deleting = row },
+                        dragHandle = {
+                            IconButton(
+                                modifier = Modifier.draggableHandle(
+                                    onDragStarted = { dragging = true },
+                                    onDragStopped = {
+                                        dragging = false
+                                        vm.reorder(rows.map { it.id })
+                                    },
+                                ),
+                                onClick = {},
+                            ) {
+                                Icon(Icons.Filled.DragHandle, contentDescription = "Reorder")
+                            }
+                        },
+                    )
+                }
             }
         }
     }
@@ -157,16 +196,20 @@ private fun EntryCard(
     onEdit: () -> Unit,
     onCopy: () -> Unit,
     onDelete: () -> Unit,
+    dragHandle: @Composable () -> Unit,
 ) {
     var shown by remember(row.id) { mutableStateOf(false) }
     var plain by remember(row.id) { mutableStateOf("") }
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            dragHandle()
+            Column(
+                modifier = Modifier.weight(1f).clickable(onClick = onEdit).padding(vertical = 12.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(row.key, style = MaterialTheme.typography.titleMedium)
                     if (row.conflict != null) {

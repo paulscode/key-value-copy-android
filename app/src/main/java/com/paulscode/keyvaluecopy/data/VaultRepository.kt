@@ -42,11 +42,13 @@ class VaultRepository(
     suspend fun add(key: String, plaintext: String) {
         val id = UUID.randomUUID().toString()
         val order = (dao.maxOrder() ?: 0L) + 1024
+        val localOrder = (dao.maxLocalOrder() ?: 0L) + 1024 // append at the bottom
         dao.upsert(
             EntryRow(
                 id = id, key = key, value = codec.encrypt(plaintext).toString(),
                 order = order, created = System.currentTimeMillis(), rev = 0,
                 hlc = engine.stamp(), deleted = false, conflict = null, dirty = true,
+                localOrder = localOrder,
             )
         )
         scheduleSync()
@@ -69,10 +71,13 @@ class VaultRepository(
         scheduleSync()
     }
 
-    suspend fun setOrder(id: String, order: Long) {
-        val row = dao.byId(id) ?: return
-        dao.upsert(row.copy(order = order, hlc = engine.stamp(), dirty = true))
-        scheduleSync()
+    /**
+     * Persist a new device-local arrangement. Local-only: it doesn't mark rows
+     * dirty and never syncs, so reordering on this device won't disturb the web
+     * UI or other devices.
+     */
+    suspend fun reorder(orderedIds: List<String>) {
+        dao.applyLocalOrder(orderedIds)
     }
 
     /** Immediate sync (e.g. on foreground / pull-to-refresh). */

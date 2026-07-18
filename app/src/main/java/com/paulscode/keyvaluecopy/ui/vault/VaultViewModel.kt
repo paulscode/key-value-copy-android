@@ -35,6 +35,11 @@ class VaultViewModel(private val repo: VaultRepository) : ViewModel() {
 
     fun syncNow() = repo.syncNow()
 
+    /** Persist a new local arrangement (local-only, never synced). */
+    fun reorder(orderedIds: List<String>) {
+        viewModelScope.launch { repo.reorder(orderedIds) }
+    }
+
     /** Decrypt on demand for reveal/copy (never held in the list state). */
     fun reveal(row: EntryRow): String = runCatching { repo.reveal(row) }.getOrDefault("<unreadable>")
 

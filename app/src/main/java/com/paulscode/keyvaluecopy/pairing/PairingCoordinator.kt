@@ -121,7 +121,8 @@ class PairingCoordinator(
             onProgress(PairPhase.FirstSync)
             val hlc = Hlc(settings.nodeId).now()
             val resp = transport.sync(SyncRequest(since = 0, deviceHlc = hlc, changes = emptyList()))
-            dao.upsertAll(resp.changes.map { it.toRow() })
+            var local = 1024L
+            dao.upsertAll(resp.changes.map { it.toRow(localOrder = local).also { local += 1024L } })
             settings.since = resp.newSince
 
             onProgress(PairPhase.Done)
