@@ -43,6 +43,11 @@ fn init_logging() {
             .with(paranoid_android::layer("ArtiJni"))
             .with(tracing_subscriber::filter::LevelFilter::INFO)
             .try_init();
+        // A panic on a background Tokio task is otherwise swallowed silently;
+        // surface it (payload + location) so failures are diagnosable.
+        std::panic::set_hook(Box::new(|info| {
+            tracing::error!("PANIC: {info}");
+        }));
     });
 }
 
@@ -106,6 +111,7 @@ async fn run(state_dir: String, cache_dir: String, port: u16) -> Result<()> {
     tracing::info!("config built; creating client");
 
     let runtime = PreferredRuntime::current()?;
+    tracing::info!("runtime obtained; creating unbootstrapped client");
     let client = TorClient::with_runtime(runtime)
         .config(config)
         .create_unbootstrapped()?;
