@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.paulscode.keyvaluecopy.ui.theme.KeyValueCopyTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +32,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val container = (application as App).container
         setContent {
-            MaterialTheme {
+            KeyValueCopyTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     var paired by remember { mutableStateOf(container.isPaired) }
                     if (paired) {

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Leaf-as-key-bow motif ported from the service's favicon.svg. The 32-unit art
+     is scaled into the adaptive-icon safe zone via the group transform (pivot at
+     the art's center 16,16). Gaussian glow isn't available in a VectorDrawable, so
+     it's approximated with low-alpha stroke underlays on the main shapes. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:name="art"
+        android:pivotX="16"
+        android:pivotY="16"
+        android:scaleX="2.6"
+        android:scaleY="2.6"
+        android:translateX="38"
+        android:translateY="38">
+
+        <!-- Glow underlay -->
+        <path
+            android:pathData="M16 3C11 6 9 11 10 15.5C10.8 18.5 13 20 16 20C19 20 21.2 18.5 22 15.5C23 11 21 6 16 3Z"
+            android:strokeColor="#5900FF41"
+            android:strokeWidth="2.6"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M16 20L16 28"
+            android:strokeColor="#5900FF41"
+            android:strokeWidth="3"
+            android:strokeLineCap="round" />
+
+        <!-- Leaf (key bow) -->
+        <path
+            android:pathData="M16 3C11 6 9 11 10 15.5C10.8 18.5 13 20 16 20C19 20 21.2 18.5 22 15.5C23 11 21 6 16 3Z"
+            android:fillColor="#2600FF41"
+            android:strokeColor="#FF00FF41"
+            android:strokeWidth="1.2"
+            android:strokeLineJoin="round" />
+        <!-- Center vein -->
+        <path
+            android:pathData="M16 6L16 19"
+            android:strokeColor="#FF00FF41"
+            android:strokeWidth="0.8"
+            android:strokeAlpha="0.7" />
+        <!-- Side veins -->
+        <path android:pathData="M16 9L13 7.5" android:strokeColor="#FF00FF41" android:strokeWidth="0.5" android:strokeAlpha="0.5" />
+        <path android:pathData="M16 9L19 7.5" android:strokeColor="#FF00FF41" android:strokeWidth="0.5" android:strokeAlpha="0.5" />
+        <path android:pathData="M16 12L12.5 10" android:strokeColor="#FF00FF41" android:strokeWidth="0.5" android:strokeAlpha="0.5" />
+        <path android:pathData="M16 12L19.5 10" android:strokeColor="#FF00FF41" android:strokeWidth="0.5" android:strokeAlpha="0.5" />
+        <path android:pathData="M16 15L13 13.5" android:strokeColor="#FF00FF41" android:strokeWidth="0.5" android:strokeAlpha="0.5" />
+        <path android:pathData="M16 15L19 13.5" android:strokeColor="#FF00FF41" android:strokeWidth="0.5" android:strokeAlpha="0.5" />
+
+        <!-- Key shaft -->
+        <path
+            android:pathData="M16 20L16 28"
+            android:strokeColor="#FF00FF41"
+            android:strokeWidth="1.4"
+            android:strokeLineCap="round" />
+        <!-- Key teeth -->
+        <path android:pathData="M16 24L19.5 24" android:strokeColor="#FF00FF41" android:strokeWidth="1.2" android:strokeLineCap="round" />
+        <path android:pathData="M16 27L18.5 27" android:strokeColor="#FF00FF41" android:strokeWidth="1.2" android:strokeLineCap="round" />
+
+        <!-- Spore dots -->
+        <path android:pathData="M5.2 8 a0.8 0.8 0 1 0 1.6 0 a0.8 0.8 0 1 0 -1.6 0Z" android:fillColor="#FF00FF41" android:fillAlpha="0.4" />
+        <path android:pathData="M25.4 5 a0.6 0.6 0 1 0 1.2 0 a0.6 0.6 0 1 0 -1.2 0Z" android:fillColor="#FF00FF41" android:fillAlpha="0.3" />
+        <path android:pathData="M7.3 25 a0.7 0.7 0 1 0 1.4 0 a0.7 0.7 0 1 0 -1.4 0Z" android:fillColor="#FF39FF14" android:fillAlpha="0.35" />
+        <path android:pathData="M24.5 22 a0.5 0.5 0 1 0 1 0 a0.5 0.5 0 1 0 -1 0Z" android:fillColor="#FF00FF41" android:fillAlpha="0.25" />
+    </group>
+</vector>

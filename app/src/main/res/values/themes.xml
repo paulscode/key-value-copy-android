@@ -1,3 +1,10 @@
 <resources>
-    <style name="Theme.KeyValueCopy" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Dark base so the launch window matches the app (no white flash before
+         Compose draws). Actual UI colors come from the Compose theme. -->
+    <style name="Theme.KeyValueCopy" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg_primary</item>
+        <item name="android:statusBarColor">@color/bg_primary</item>
+        <item name="android:navigationBarColor">@color/bg_primary</item>
+        <item name="android:colorBackground">@color/bg_primary</item>
+    </style>
 </resources>

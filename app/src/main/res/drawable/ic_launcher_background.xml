@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Radial dark-green field, matching the service icon's background. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:type="radial"
+        android:centerX="0.5"
+        android:centerY="0.58"
+        android:gradientRadius="65%"
+        android:startColor="#0A1A0A"
+        android:endColor="#030806" />
+</shape>

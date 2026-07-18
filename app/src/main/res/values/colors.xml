@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mirrors the service palette; see ui/theme/Color.kt. -->
+    <color name="bg_deep">#FF030806</color>
+    <color name="bg_primary">#FF050B08</color>
+    <color name="bg_card">#FF0A1610</color>
+    <color name="neon">#FF00FF41</color>
+    <color name="neon_bright">#FF39FF14</color>
+</resources>
