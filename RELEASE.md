@@ -46,8 +46,23 @@ machine only ever produces *unsigned* artifacts.
    generate the app signing key), and register `upload_certificate.pem` as the
    upload key.
 4. **Tools** — build machine: Rust + `cargo-ndk` + NDK (see `rust/build-android.sh`),
-   JDK 17, Android SDK. Air-gapped machine: `apksigner` (Android build-tools),
-   `jarsigner` (JDK), `sha256sum`, `gpg` (with your key).
+   JDK 17, Android SDK. Air-gapped machine: a **JDK** (provides `jarsigner` and runs
+   `apksigner.jar`), `sha256sum`, `gpg` (with your key), plus **`apksigner.jar`**
+   copied over once (see below).
+
+### Getting `apksigner.jar` onto the air-gapped machine
+`apksigner` is just a self-contained ~1 MB fat jar from the Android SDK
+build-tools — no install, only a JDK to run it. Copy the single file across your
+air-gap medium and verify its checksum so the tool that touches your signing key
+is known-good:
+```
+# on the build machine
+apksigner_jar="$ANDROID_HOME/build-tools/<ver>/lib/apksigner.jar"
+sha256sum "$apksigner_jar"          # record this
+cp "$apksigner_jar" /path/to/usb/
+# on the air-gapped machine, after copying
+sha256sum apksigner.jar             # must match
+```
 
 `keystore.properties` is **not** used for this flow — leave it absent so builds
 come out unsigned. (It exists only for optional on-machine signing; see
@@ -74,10 +89,11 @@ Copy `release/staging/` across your usual air-gap medium (USB, etc.).
 
 ### 4. Sign + checksum (air-gapped machine)
 ```
-APKSIGNER=$ANDROID_HOME/build-tools/<ver>/apksigner \
+APKSIGNER_JAR=/path/to/apksigner.jar \
 KEYSTORE=~/keys/kvc-upload.jks KEY_ALIAS=kvc-upload \
 release/sign-and-checksum.sh release/staging
 ```
+(Or, if you copied the whole build-tools dir, `APKSIGNER=.../build-tools/<ver>/apksigner`.)
 This apksigner-signs the APK (v2/v3), jarsigner-signs the AAB (upload key),
 writes `SHA256SUMS` over the sideload APK, and PGP-signs it to `SHA256SUMS.asc`.
 
