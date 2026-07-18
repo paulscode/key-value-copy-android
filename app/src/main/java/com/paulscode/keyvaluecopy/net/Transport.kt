@@ -1,6 +1,8 @@
 package com.paulscode.keyvaluecopy.net
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -45,6 +47,10 @@ class Transport(
     private val apiKeyProvider: () -> String?,
 ) {
     @Volatile private var lastGood: Route? = null
+
+    private val _route = MutableStateFlow<Route?>(null)
+    /** The last route that successfully carried a request (for status UI). */
+    val route: StateFlow<Route?> = _route
 
     // LAN client is cached but rebuilt if ca_pem changes (it can arrive at pairing,
     // after the transport is first constructed for Tor-only pairing).
@@ -174,6 +180,7 @@ class Transport(
                         throw ApiException(resp.code, text.take(200))
                     }
                     lastGood = route
+                    _route.value = route
                     return@withContext text
                 }
             } catch (e: ApiException) {

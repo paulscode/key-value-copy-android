@@ -62,6 +62,7 @@ dependencies {
     implementation(libs.mlkit.barcode)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.reorderable)
+    implementation(libs.androidx.biometric)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.android)

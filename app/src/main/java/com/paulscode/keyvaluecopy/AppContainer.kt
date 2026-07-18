@@ -6,6 +6,7 @@ import com.paulscode.keyvaluecopy.crypto.SecretStore
 import com.paulscode.keyvaluecopy.data.SettingsStore
 import com.paulscode.keyvaluecopy.data.VaultDatabase
 import com.paulscode.keyvaluecopy.data.VaultRepository
+import com.paulscode.keyvaluecopy.lock.LockController
 import com.paulscode.keyvaluecopy.net.ExternalSocksTorController
 import com.paulscode.keyvaluecopy.net.TorController
 import com.paulscode.keyvaluecopy.net.Transport
@@ -50,5 +51,14 @@ class AppContainer(context: Context) {
 
     val vault = VaultRepository(db.entryDao(), syncEngine, secrets, appScope)
 
+    val lock = LockController()
+
     val isPaired: Boolean get() = settings.isPaired && secrets.hasApiKey()
+
+    /** Unpair this device: wipe secrets, settings, and the local vault mirror. */
+    suspend fun unpair() {
+        secrets.clear()
+        settings.clear()
+        db.clearAllTables()
+    }
 }

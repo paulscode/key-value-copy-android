@@ -11,7 +11,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.util.UUID
+
+/** Conflict-bar actions, mirroring the web UI (plan §8). */
+enum class ConflictAction { KeepThis, KeepOther, KeepBoth, Dismiss }
 
 /**
  * The app's edit surface: optimistic local writes to Room (marked dirty), each
@@ -38,6 +44,43 @@ class VaultRepository(
     /** Decrypt a stored entry's value for display/copy. */
     fun reveal(row: EntryRow): String =
         if (row.value.isEmpty()) "" else codec.decrypt(json.parseToJsonElement(row.value))
+
+    /** The winner id this conflict sibling points at (`conflict.of`), or null. */
+    fun conflictOf(row: EntryRow): String? {
+        val c = row.conflict ?: return null
+        return runCatching {
+            json.parseToJsonElement(c).jsonObject["of"]?.jsonPrimitive?.contentOrNull
+        }.getOrNull()
+    }
+
+    /**
+     * Resolve a conflict sibling, mirroring the web UI exactly (plan §8). Each
+     * action is an ordinary dirty edit/delete that syncs — which also clears the
+     * flag server-side. Robust to a missing/deleted "other" and nested rows.
+     */
+    suspend fun resolveConflict(id: String, action: ConflictAction) {
+        val s = dao.byId(id) ?: return
+        if (s.conflict == null) return
+        val other = conflictOf(s)?.let { dao.byId(it) }
+        val otherLive = other != null && !other.deleted
+
+        when {
+            action == ConflictAction.KeepThis && otherLive -> {
+                // The original adopts this copy's value; drop this copy.
+                dao.upsert(other!!.copy(value = s.value, hlc = engine.stamp(), conflict = null, dirty = true))
+                dao.upsert(s.copy(deleted = true, hlc = engine.stamp(), dirty = true))
+            }
+            action == ConflictAction.KeepOther && otherLive -> {
+                dao.upsert(s.copy(deleted = true, hlc = engine.stamp(), dirty = true))
+            }
+            else -> {
+                // keep-both / dismiss / (keep-this|keep-other with no live other):
+                // clear the flag so this becomes a normal standalone entry.
+                dao.upsert(s.copy(conflict = null, hlc = engine.stamp(), dirty = true))
+            }
+        }
+        scheduleSync()
+    }
 
     suspend fun add(key: String, plaintext: String) {
         val id = UUID.randomUUID().toString()
