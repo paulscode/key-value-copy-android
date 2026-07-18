@@ -102,6 +102,9 @@ pub extern "system" fn Java_com_paulscode_keyvaluecopy_net_ArtiNative_nativeBoot
 
 async fn run(state_dir: String, cache_dir: String, port: u16) -> Result<()> {
     tracing::info!("nativeStart: port={port} state={state_dir} cache={cache_dir}");
+    // rustls 0.23 requires a process-level CryptoProvider; Arti doesn't install
+    // one, so do it here (idempotent) before any TLS is built.
+    let _ = rustls::crypto::ring::default_provider().install_default();
     let mut builder = TorClientConfig::builder();
     builder
         .storage()

@@ -18,6 +18,10 @@ anyhow = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "macros"] }
 arti-client = { version = "0.44", default-features = false, features = ["tokio", "rustls", "onion-service-client"] }
 tor-rtcompat = { version = "0.44", default-features = false, features = ["tokio", "rustls"] }
+# rustls 0.23 needs a process-level CryptoProvider chosen explicitly. Pull it in
+# directly with the ring backend so we can install_default() at startup (Arti
+# doesn't do it for us), otherwise its TLS setup panics.
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 # Arti pulls rusqlite transitively; force the vendored SQLite so it builds
 # statically instead of linking a system libsqlite3 that Android doesn't provide.
 rusqlite = { version = "0.39", features = ["bundled"] }
