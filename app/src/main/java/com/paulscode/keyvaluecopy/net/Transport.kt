@@ -166,6 +166,9 @@ class Transport(
         var last: Exception? = null
         for (route in routes) {
             try {
+                // Bootstrap Tor on demand the first time we fall to the onion route
+                // (e.g. off-LAN). Idempotent and fast once ready.
+                if (route == Route.Tor && tor.status.value != TorStatus.Ready) tor.start()
                 val url = (baseUrl(route).trimEnd('/') + path).toHttpUrl()
                 val b = build().url(url)
                 if (auth) apiKeyProvider()?.let { b.header("Authorization", "Bearer $it") }

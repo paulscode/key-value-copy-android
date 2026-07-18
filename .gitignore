@@ -11,3 +11,7 @@
 *.apk
 *.keystore
 !debug.keystore
+
+# Rust / embedded Arti native build
+/rust/arti-jni/target/
+/app/src/main/jniLibs/

@@ -7,7 +7,7 @@ import com.paulscode.keyvaluecopy.data.SettingsStore
 import com.paulscode.keyvaluecopy.data.VaultDatabase
 import com.paulscode.keyvaluecopy.data.VaultRepository
 import com.paulscode.keyvaluecopy.lock.LockController
-import com.paulscode.keyvaluecopy.net.ExternalSocksTorController
+import com.paulscode.keyvaluecopy.net.ArtiTorController
 import com.paulscode.keyvaluecopy.net.TorController
 import com.paulscode.keyvaluecopy.net.Transport
 import com.paulscode.keyvaluecopy.pairing.PairingCoordinator
@@ -28,8 +28,9 @@ class AppContainer(context: Context) {
     val secrets = SecretStore(context)
     val settings = SettingsStore(context)
 
-    // Dev Tor impl (external SOCKS). Swapped for embedded Arti behind TorController.
-    val tor: TorController = ExternalSocksTorController()
+    // Embedded Arti (Tor) behind the TorController seam. Only started when needed
+    // (off-LAN); LAN sync never touches it.
+    val tor: TorController = ArtiTorController(context)
 
     val transport = Transport(
         endpoints = settings.endpoints,
