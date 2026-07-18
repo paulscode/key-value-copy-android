@@ -1,7 +1,10 @@
 package com.paulscode.keyvaluecopy.ui.vault
 
+import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Visibility
@@ -28,25 +32,45 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.paulscode.keyvaluecopy.data.EntryRow
 import com.paulscode.keyvaluecopy.sync.SyncState
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VaultScreen(vm: VaultViewModel) {
     val entries by vm.entries.collectAsStateWithLifecycle()
     val sync by vm.syncState.collectAsStateWithLifecycle()
-    var showAdd by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<EntryRow?>(null) }
+
+    // Poll for others' edits while the vault is on-screen (matches the web UI's
+    // 15s cadence); pauses when the app is backgrounded.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(15_000)
+                vm.syncNow()
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -61,7 +85,7 @@ fun VaultScreen(vm: VaultViewModel) {
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAdd = true }) {
+            FloatingActionButton(onClick = { adding = true }) {
                 Icon(Icons.Filled.Add, contentDescription = "Add entry")
             }
         },
@@ -69,34 +93,61 @@ fun VaultScreen(vm: VaultViewModel) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(pad).padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp),
+            contentPadding = PaddingValues(vertical = 12.dp),
         ) {
             items(entries, key = { it.id }) { row ->
                 EntryCard(
                     row = row,
                     reveal = { vm.reveal(row) },
+                    onEdit = { editing = row },
+                    onCopy = {
+                        val ok = vm.copy(context, row)
+                        Toast.makeText(
+                            context,
+                            if (ok) "Copied — clears in 30s" else "Couldn't decrypt",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
                     onDelete = { vm.delete(row.id) },
                 )
             }
         }
     }
 
-    if (showAdd) {
-        AddEntryDialog(
-            onDismiss = { showAdd = false },
-            onAdd = { k, v -> vm.add(k, v); showAdd = false },
+    if (adding) {
+        EntryDialog(
+            title = "Add entry",
+            initialKey = "",
+            initialValue = "",
+            onDismiss = { adding = false },
+            onConfirm = { k, v -> vm.add(k, v); adding = false },
+        )
+    }
+    editing?.let { row ->
+        EntryDialog(
+            title = "Edit entry",
+            initialKey = row.key,
+            initialValue = vm.reveal(row),
+            onDismiss = { editing = null },
+            onConfirm = { k, v -> vm.edit(row.id, k, v); editing = null },
         )
     }
 }
 
 @Composable
-private fun EntryCard(row: EntryRow, reveal: () -> String, onDelete: () -> Unit) {
+private fun EntryCard(
+    row: EntryRow,
+    reveal: () -> String,
+    onEdit: () -> Unit,
+    onCopy: () -> Unit,
+    onDelete: () -> Unit,
+) {
     var shown by remember(row.id) { mutableStateOf(false) }
     var plain by remember(row.id) { mutableStateOf("") }
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -127,6 +178,9 @@ private fun EntryCard(row: EntryRow, reveal: () -> String, onDelete: () -> Unit)
                     contentDescription = if (shown) "Hide" else "Reveal",
                 )
             }
+            IconButton(onClick = onCopy) {
+                Icon(Icons.Filled.ContentCopy, contentDescription = "Copy value")
+            }
             IconButton(onClick = onDelete) {
                 Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
             }
@@ -135,19 +189,27 @@ private fun EntryCard(row: EntryRow, reveal: () -> String, onDelete: () -> Unit)
 }
 
 @Composable
-private fun AddEntryDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
-    var key by remember { mutableStateOf("") }
-    var value by remember { mutableStateOf("") }
+private fun EntryDialog(
+    title: String,
+    initialKey: String,
+    initialValue: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String, String) -> Unit,
+) {
+    var key by remember { mutableStateOf(initialKey) }
+    var value by remember { mutableStateOf(initialValue) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add entry") },
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(key, { key = it }, label = { Text("Key") }, singleLine = true)
                 OutlinedTextField(value, { value = it }, label = { Text("Value") })
             }
         },
-        confirmButton = { TextButton(onClick = { onAdd(key, value) }, enabled = key.isNotBlank()) { Text("Add") } },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(key, value) }, enabled = key.isNotBlank()) { Text("Save") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

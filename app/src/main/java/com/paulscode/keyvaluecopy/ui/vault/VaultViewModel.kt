@@ -1,10 +1,13 @@
 package com.paulscode.keyvaluecopy.ui.vault
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.paulscode.keyvaluecopy.data.EntryRow
 import com.paulscode.keyvaluecopy.data.VaultRepository
 import com.paulscode.keyvaluecopy.sync.SyncState
+import com.paulscode.keyvaluecopy.util.Clipboard
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -34,4 +37,16 @@ class VaultViewModel(private val repo: VaultRepository) : ViewModel() {
 
     /** Decrypt on demand for reveal/copy (never held in the list state). */
     fun reveal(row: EntryRow): String = runCatching { repo.reveal(row) }.getOrDefault("<unreadable>")
+
+    /** Copy the decrypted value, then clear the clipboard after 30s (web parity). */
+    fun copy(context: Context, row: EntryRow): Boolean {
+        val plain = runCatching { repo.reveal(row) }.getOrNull() ?: return false
+        val app = context.applicationContext
+        Clipboard.copySensitive(app, plain, label = row.key)
+        viewModelScope.launch {
+            delay(30_000)
+            Clipboard.clearIfMatches(app, plain)
+        }
+        return true
+    }
 }
