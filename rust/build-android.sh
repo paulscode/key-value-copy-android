@@ -16,8 +16,20 @@ out="$here/../app/src/main/jniLibs"
 : "${API:=26}"
 export ANDROID_NDK_HOME
 
+declare -A RUST_TARGET=(
+  [arm64-v8a]=aarch64-linux-android
+  [armeabi-v7a]=armv7-linux-androideabi
+  [x86_64]=x86_64-linux-android
+  [x86]=i686-linux-android
+)
+
 targets=()
-for abi in $ABIS; do targets+=(-t "$abi"); done
+for abi in $ABIS; do
+  rt="${RUST_TARGET[$abi]:-}"
+  [ -n "$rt" ] || { echo "unknown ABI: $abi" >&2; exit 1; }
+  rustup target add "$rt" >/dev/null 2>&1 || true
+  targets+=(-t "$abi")
+done
 
 cd "$here/arti-jni"
 ANDROID_NDK_HOME="$ANDROID_NDK_HOME" cargo ndk "${targets[@]}" -p "$API" -o "$out" build --release
