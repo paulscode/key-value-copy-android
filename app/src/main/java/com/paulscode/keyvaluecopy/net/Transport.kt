@@ -46,7 +46,10 @@ class Transport(
 ) {
     @Volatile private var lastGood: Route? = null
 
-    private val lanClient: OkHttpClient? by lazy { buildLanClient() }
+    // LAN client is cached but rebuilt if ca_pem changes (it can arrive at pairing,
+    // after the transport is first constructed for Tor-only pairing).
+    @Volatile private var cachedPem: String? = null
+    @Volatile private var cachedLanClient: OkHttpClient? = null
 
     private val torClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -55,21 +58,26 @@ class Transport(
             .build()
     }
 
-    private fun buildLanClient(): OkHttpClient? {
+    @Synchronized
+    private fun lanClient(): OkHttpClient? {
         val pem = endpoints.caPem ?: return null
+        if (pem == cachedPem) return cachedLanClient
         val tm = CaPinning.trustManagerFor(pem, endpoints.caSha256)
-        return OkHttpClient.Builder()
+        val client = OkHttpClient.Builder()
             .sslSocketFactory(CaPinning.sslContextFor(tm).socketFactory, tm)
             .hostnameVerifier(CaPinning.hostnameVerifier(tm))
             .callTimeout(30, TimeUnit.SECONDS)
             .connectTimeout(10, TimeUnit.SECONDS)
             .build()
+        cachedPem = pem
+        cachedLanClient = client
+        return client
     }
 
     /** Ordered candidate routes to try; prefers last-good, then LAN, then Tor. */
     private fun candidates(): List<Route> {
         val available = buildList {
-            if (endpoints.lanUrl != null && lanClient != null) add(Route.Lan)
+            if (endpoints.lanUrl != null && lanClient() != null) add(Route.Lan)
             if (endpoints.onionUrl != null) add(Route.Tor)
         }
         val lg = lastGood
@@ -83,13 +91,37 @@ class Transport(
     }
 
     private fun clientFor(route: Route): OkHttpClient = when (route) {
-        Route.Lan -> lanClient!!
+        Route.Lan -> lanClient()!!
         Route.Tor -> {
             val proxy = tor.proxy()
                 ?: throw IllegalStateException("Tor not ready")
             torClient.newBuilder().proxy(proxy).build()
         }
     }
+
+    /**
+     * Capture the server's root CA over LAN, verifying it against the QR
+     * fingerprint (API.md §7, plan §6 LAN-pairing path). Returns the root PEM, or
+     * null if LAN isn't usable. The request is unauthenticated — any response
+     * (even 401/404) completes the TLS handshake we need. StartOS presents the
+     * full chain including the root, so this works without pre-installed trust.
+     */
+    suspend fun acquireLanRootPem(lanUrl: String, expectedSha256: String): String? =
+        withContext(Dispatchers.IO) {
+            var pem: String? = null
+            val tm = CaPinning.tofuByFingerprint(expectedSha256) { pem = CaPinning.toPem(it) }
+            val client = OkHttpClient.Builder()
+                .sslSocketFactory(CaPinning.sslContextFor(tm).socketFactory, tm)
+                .hostnameVerifier(CaPinning.hostnameVerifier(tm))
+                .callTimeout(15, TimeUnit.SECONDS)
+                .connectTimeout(8, TimeUnit.SECONDS)
+                .build()
+            val url = (lanUrl.trimEnd('/') + "/api/v1/bootstrap").toHttpUrl()
+            runCatching {
+                client.newCall(Request.Builder().url(url).get().build()).execute().use { }
+            }
+            pem
+        }
 
     // ---- typed endpoints -------------------------------------------------
 

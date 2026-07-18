@@ -65,4 +65,29 @@ class CaPinningTest {
             CaPinning.trustManagerFor(pem, "00:11:22:33")
         }
     }
+
+    @Test
+    fun tofu_captures_root_when_fingerprint_matches() {
+        val cert = CaPinning.parsePem(pem) // self-signed: acts as leaf + root
+        var captured: java.security.cert.X509Certificate? = null
+        val tm = CaPinning.tofuByFingerprint(fpr) { captured = it }
+        tm.checkServerTrusted(arrayOf(cert), "RSA")
+        assertEquals(fpr, CaPinning.fingerprint(captured!!))
+    }
+
+    @Test
+    fun tofu_rejects_chain_with_wrong_root() {
+        val cert = CaPinning.parsePem(pem)
+        val tm = CaPinning.tofuByFingerprint("00:11:22:33") { }
+        assertThrows(CaPinning.PinMismatchException::class.java) {
+            tm.checkServerTrusted(arrayOf(cert), "RSA")
+        }
+    }
+
+    @Test
+    fun pem_round_trips() {
+        val cert = CaPinning.parsePem(pem)
+        val reparsed = CaPinning.parsePem(CaPinning.toPem(cert))
+        assertEquals(CaPinning.fingerprint(cert), CaPinning.fingerprint(reparsed))
+    }
 }

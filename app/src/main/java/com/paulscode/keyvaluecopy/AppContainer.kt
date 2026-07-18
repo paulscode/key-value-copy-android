@@ -1,0 +1,43 @@
+package com.paulscode.keyvaluecopy
+
+import android.content.Context
+import androidx.room.Room
+import com.paulscode.keyvaluecopy.crypto.SecretStore
+import com.paulscode.keyvaluecopy.data.SettingsStore
+import com.paulscode.keyvaluecopy.data.VaultDatabase
+import com.paulscode.keyvaluecopy.net.ExternalSocksTorController
+import com.paulscode.keyvaluecopy.net.TorController
+import com.paulscode.keyvaluecopy.net.Transport
+import com.paulscode.keyvaluecopy.pairing.PairingCoordinator
+
+/**
+ * Manual dependency graph (no DI framework). One instance per process, held by
+ * [App]. Wires the storage, transport, Tor seam, and pairing pieces together.
+ */
+class AppContainer(context: Context) {
+    val db: VaultDatabase = Room.databaseBuilder(
+        context, VaultDatabase::class.java, "kvc.db",
+    ).build()
+
+    val secrets = SecretStore(context)
+    val settings = SettingsStore(context)
+
+    // Dev Tor impl (external SOCKS). Swapped for embedded Arti behind TorController.
+    val tor: TorController = ExternalSocksTorController()
+
+    val transport = Transport(
+        endpoints = settings.endpoints,
+        tor = tor,
+        apiKeyProvider = { secrets.getApiKey() },
+    )
+
+    val pairing = PairingCoordinator(
+        transport = transport,
+        tor = tor,
+        secrets = secrets,
+        settings = settings,
+        dao = db.entryDao(),
+    )
+
+    val isPaired: Boolean get() = settings.isPaired && secrets.hasApiKey()
+}
